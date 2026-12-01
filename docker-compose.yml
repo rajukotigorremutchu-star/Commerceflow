@@ -30,6 +30,42 @@ services:
       timeout: 3s
       retries: 10
 
+  app:
+    build: ./checkout-service
+    container_name: commerceflow-app
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/commerceflow
+      SPRING_DATA_REDIS_HOST: redis
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  web:
+    build: ./web
+    container_name: commerceflow-web
+    ports:
+      - "127.0.0.1:3000:8080"
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   commerceflow_postgres_data:
   commerceflow_redis_data:
