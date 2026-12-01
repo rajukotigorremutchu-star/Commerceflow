@@ -23,10 +23,13 @@ Last updated: 2026-11-30. Branch: `claude/project-thread-2ak8ao`.
 - Stage 5: `docker compose up -d --build --wait` runs the app (non-root, health check), Postgres and Redis.
   `tools/checkout_checker.py` passed 4 runs against the Compose app and 1 against a fresh database. It failed as it
   should against three deliberately broken builds: no stock check, ignored idempotency key, stock not released.
+- Stage 6: request ids and one log line per API request (JSON in Compose), liveness and readiness checks, README,
+  GitHub Actions (Java tests; Compose plus checker). 40 tests pass. By hand: with Postgres stopped, API calls return
+  503, readiness 503, liveness 200, and all recover; with Redis stopped, products and readiness stay 200.
 
 ## Remaining
-- React + TypeScript interface (Node is not installed yet).
-- Stage 6: GitHub Actions, logging, README. Stage 7: AWS approach with costs. Stage 8: final push.
+- React + TypeScript interface (Node is not installed yet). Next.
+- Stage 7: AWS approach with costs. Stage 8: final push.
 
 ## Decisions
 - One Spring Boot app split into modules, not microservices: manageable for one developer.
@@ -61,4 +64,4 @@ Last updated: 2026-11-30. Branch: `claude/project-thread-2ak8ao`.
 Tests (Docker must be running): `JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test`
 
 ## Exact next step
-The React + TypeScript interface (needs Node installed), or stage 6 (GitHub Actions, logging, README) first.
+Install Node, then build the React + TypeScript interface.
