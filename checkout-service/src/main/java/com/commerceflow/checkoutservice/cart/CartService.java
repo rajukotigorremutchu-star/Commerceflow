@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-class CartService {
+public class CartService {
 
 	private final CartStore store;
 
@@ -25,7 +25,7 @@ class CartService {
 		this.products = products;
 	}
 
-	CartView get(UUID cartId) {
+	public CartView get(UUID cartId) {
 		Map<Long, Integer> quantities = store.find(cartId);
 		List<ProductView> found = quantities.isEmpty() ? List.of() : products.findActiveByIds(quantities.keySet());
 		List<CartView.Line> lines = found.stream().map((p) -> {
@@ -50,6 +50,10 @@ class CartService {
 	CartView remove(UUID cartId, long productId) {
 		store.remove(cartId, productId);
 		return get(cartId);
+	}
+
+	public void clear(UUID cartId) {
+		store.delete(cartId);
 	}
 
 }

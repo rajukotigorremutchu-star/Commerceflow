@@ -53,6 +53,10 @@ class CartStore {
 		redis.execute(REMOVE, List.of(key(cartId)), Long.toString(productId), ttlMillis());
 	}
 
+	void delete(UUID cartId) {
+		redis.delete(key(cartId));
+	}
+
 	private String ttlMillis() {
 		return Long.toString(ttl.toMillis());
 	}
