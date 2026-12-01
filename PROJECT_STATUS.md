@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-11-30. PR #1 merges this work into `main`.
+Last updated: 2026-11-30. PR #1 is merged into `main`.
 
 ## Completed (verified)
 - Stage 1: reviewed existing files. Stage 2: MVP agreed.
@@ -37,7 +37,8 @@ Last updated: 2026-11-30. PR #1 merges this work into `main`.
   entry; fixed by reading the order before its events.
 
 ## Remaining
-- Optional: deploy to AWS (costs money, needs Raj's approval).
+- AWS deployment: deferred. Raj chose "later" on 2026-11-30; nothing was created. Suggested time: when interviews start,
+  then delete it afterwards. Ask Raj before anything paid.
 
 ## Decisions
 - One Spring Boot app split into modules, not microservices: manageable for one developer.
@@ -73,4 +74,5 @@ Last updated: 2026-11-30. PR #1 merges this work into `main`.
 Tests (Docker must be running): `JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test`
 
 ## Exact next step
-None required: the planned stages are done. Optional: `docs/AWS.md`, or login.
+None required: the planned stages are done. When Raj wants to deploy, ask whether they have (or ever had) an AWS account
+and whether they own a domain, then follow "Plan for option A" in `docs/AWS.md`.
