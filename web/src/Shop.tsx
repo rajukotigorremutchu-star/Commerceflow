@@ -59,7 +59,8 @@ export function Shop() {
     } catch (cause) {
       showError(cause)
       // A 4xx is a definite "no". Anything else may have gone through, so keep the key for the retry.
-      if (cause instanceof ApiError && cause.status >= 400 && cause.status < 500) {
+      // 429 says nothing about an earlier try with this key, so it keeps the key too.
+      if (cause instanceof ApiError && cause.status >= 400 && cause.status < 500 && cause.status !== 429) {
         remember(null)
         await Promise.allSettled([loadProducts(), loadCart()])
       }

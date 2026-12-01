@@ -53,6 +53,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Create a throwaway password
         run: echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > .env
+      - name: Check the production settings parse
+        run: SITE_ADDRESS=localhost docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
       - run: docker compose up -d --build --wait
       - name: Check the web page and its API proxy
         run: curl -fsS http://localhost:3000/ http://localhost:3000/api/products

@@ -94,6 +94,7 @@ test('sold-out products cannot be added', async () => {
 
 test.each<[string, Reply]>([
   ['the network fails', 'network error'],
+  ['there are too many requests', { status: 429, body: null }],
   ['the server answers 503', { status: 503, body: { detail: 'Temporarily unavailable' } }],
 ])('retries with the same key and method when %s, even after a reload', async (_, failure) => {
   checkoutReplies = [failure, { status: 201, body: order('PAID') }]
