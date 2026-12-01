@@ -82,6 +82,7 @@ class CheckoutService {
 				.orElseThrow(() -> conflict("A checkout for this cart is already in progress"));
 		}
 
+		log.info("Order created, stock reserved: orderId={} totalCents={}", orderId, cart.totalCents());
 		complete(orderId, cartId, charge(orderId, cart.totalCents(), method));
 		return view(orderId);
 	}
@@ -130,6 +131,7 @@ class CheckoutService {
 		for (OrderView.Item item : items) {
 			if (!inventory.reserve(item.productId(), item.quantity())) {
 				// Rolls back the order and every earlier reservation, so the key can be retried.
+				log.info("Checkout rejected, not enough stock: productId={} quantity={}", item.productId(), item.quantity());
 				throw conflict("Not enough stock for " + item.name());
 			}
 		}
@@ -181,6 +183,7 @@ class CheckoutService {
 			throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
 					"Idempotency-Key was already used for a different request");
 		}
+		log.info("Duplicate checkout, returning existing order: orderId={}", existing.orderId());
 		return view(existing.orderId());
 	}
 
