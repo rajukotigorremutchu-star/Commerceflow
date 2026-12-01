@@ -52,6 +52,20 @@ services:
       retries: 10
       start_period: 30s
 
+  web:
+    build: ./web
+    container_name: commerceflow-web
+    ports:
+      - "127.0.0.1:3000:8080"
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   commerceflow_postgres_data:
   commerceflow_redis_data:
