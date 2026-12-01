@@ -1,5 +1,7 @@
 package com.commerceflow.checkoutservice.product;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -7,7 +9,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
-interface ProductRepository extends Repository<Product, Long> {
+public interface ProductRepository extends Repository<Product, Long> {
 
 	String VIEW = """
 			select new com.commerceflow.checkoutservice.product.ProductView(
@@ -21,5 +23,8 @@ interface ProductRepository extends Repository<Product, Long> {
 
 	@Query(VIEW + " and p.id = :id")
 	Optional<ProductView> findActiveById(Long id);
+
+	@Query(VIEW + " and p.id in :ids order by p.id")
+	List<ProductView> findActiveByIds(Collection<Long> ids);
 
 }
