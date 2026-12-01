@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/rajukotigorremutchu-star/Commerceflow/actions/workflows/ci.yml/badge.svg)](https://github.com/rajukotigorremutchu-star/Commerceflow/actions/workflows/ci.yml)
 
-A checkout and order-processing backend that stays correct when buyers race for the last item, clicks are duplicated,
+A checkout and order-processing app that stays correct when buyers race for the last item, clicks are duplicated,
 payments time out or the app crashes half way.
 
 ## What is real and what is simulated
@@ -12,7 +12,8 @@ payments time out or the app crashes half way.
 | Products, carts, stock, orders, failure recovery | Real, in Spring Boot with PostgreSQL and Redis |
 | Payments | **Simulated.** No money moves. The payment method in the request decides the result |
 | Products in the catalog | Made-up sample data |
-| Login, shipping, web interface, AWS deployment | Not built yet |
+| Web interface | Real, in React and TypeScript |
+| Login, shipping, AWS deployment | Not built yet |
 
 ## Run it
 
@@ -26,8 +27,9 @@ Set a password in `.env`, then:
 
 ```bash
 docker compose up -d --build --wait
-curl localhost:8080/api/products
 ```
+
+Open http://localhost:3000. The API is on port 8080.
 
 Try to break it. This needs Python 3.9+ and buys all stock of the product `LE-001`:
 
@@ -40,6 +42,14 @@ Run the Java tests (needs JDK 21 and Docker):
 ```bash
 cd checkout-service && ./mvnw test
 ```
+
+Web tests (needs Node 22.12+):
+
+```bash
+cd web && npm ci && npm test
+```
+
+For live reload while changing the pages, run `npm run dev` in `web` and open http://localhost:5173.
 
 Stop everything, keeping the data: `docker compose down`.
 
@@ -80,6 +90,12 @@ different request, 503 a data store is down.
 - **PostgreSQL** is the source of truth. **Flyway** owns the schema.
 - **Redis** holds carts, which are short-lived and expire after 7 days, plus a marker per paid order.
 - **Python** is the outside attacker. It uses only the public API.
+
+## Web interface
+
+Checkout saves its idempotency key in the browser before sending. If the answer is lost, the cart locks and **Retry
+checkout** sends the same key, even after a page reload, so the customer cannot pay twice. Nginx serves the pages and
+forwards `/api`, so the browser uses one origin and health endpoints stay off the web port.
 
 ## Logs
 

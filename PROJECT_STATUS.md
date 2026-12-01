@@ -26,9 +26,12 @@ Last updated: 2026-11-30. Branch: `claude/project-thread-2ak8ao`.
 - Stage 6: request ids and one log line per API request (JSON in Compose), liveness and readiness checks, README,
   GitHub Actions (Java tests; Compose plus checker). 40 tests pass. By hand: with Postgres stopped, API calls return
   503, readiness 503, liveness 200, and all recover; with Redis stopped, products and readiness stay 200.
+- React + TypeScript interface in `web`, in Compose on http://localhost:3000 and in CI. 8 web tests pass. By hand in a
+  browser: paid, declined and lost-answer checkouts; app stopped during checkout, page reloaded, retry then paid; phone
+  width.
+- CI passed on GitHub for stage 6 (run 46574454324).
 
 ## Remaining
-- React + TypeScript interface (Node is not installed yet). Next.
 - Stage 7: AWS approach with costs. Stage 8: final push.
 
 ## Decisions
@@ -50,6 +53,7 @@ Last updated: 2026-11-30. Branch: `claude/project-thread-2ak8ao`.
 - If Redis is down right after payment, the order stays pending and the job finishes it later.
 - The job asks the payment side for the final answer. A charge that never arrived is cancelled so it cannot succeed late.
 - Python's role: an outside attacker. It uses only the public API, so it can catch what in-process tests cannot.
+- The web page keeps its idempotency key until it gets a definite answer, and locks the cart meanwhile.
 
 ## Run it
 1. Start Docker Desktop. If there is no `.env` yet: `cp .env.example .env` and set a password.
@@ -64,4 +68,5 @@ Last updated: 2026-11-30. Branch: `claude/project-thread-2ak8ao`.
 Tests (Docker must be running): `JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test`
 
 ## Exact next step
-Install Node, then build the React + TypeScript interface.
+Stage 7: write up AWS options and their costs. Create nothing paid without Raj's approval. Health details must be hidden
+and HTTPS used first (the page needs it for `crypto.randomUUID`).
