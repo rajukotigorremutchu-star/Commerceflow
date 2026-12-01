@@ -106,6 +106,10 @@ from Maven logs plain text.
 docker compose logs app
 ```
 
+## AWS
+
+Not deployed. [docs/AWS.md](docs/AWS.md) compares options and costs and has a plan.
+
 ## Known limits
 
 - No login: anyone who knows a cart or order UUID can use it.

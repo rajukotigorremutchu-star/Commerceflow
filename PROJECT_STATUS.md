@@ -26,13 +26,16 @@ Last updated: 2026-11-30. Branch: `claude/project-thread-2ak8ao`.
 - Stage 6: request ids and one log line per API request (JSON in Compose), liveness and readiness checks, README,
   GitHub Actions (Java tests; Compose plus checker). 40 tests pass. By hand: with Postgres stopped, API calls return
   503, readiness 503, liveness 200, and all recover; with Redis stopped, products and readiness stay 200.
-- React + TypeScript interface in `web`, in Compose on http://localhost:3000 and in CI. 8 web tests pass. By hand in a
+- React + TypeScript interface in `web`, in Compose on http://localhost:3000 and in CI. 9 web tests pass. By hand in a
   browser: paid, declined and lost-answer checkouts; app stopped during checkout, page reloaded, retry then paid; phone
   width.
 - CI passed on GitHub for stage 6 (run 46574454324).
+- CI passed for the interface (run 46575800782).
+- Stage 7: `docs/AWS.md` (options, costs, plan). `docker-compose.prod.yml` run locally: only Caddy published, HTTPS,
+  health details hidden, rate limit of 10 requests a second per visitor. Nothing was created on AWS.
 
 ## Remaining
-- Stage 7: AWS approach with costs. Stage 8: final push.
+- Optional: deploy to AWS (costs money, needs Raj's approval). Stage 8: final review, then merge PR #1.
 
 ## Decisions
 - One Spring Boot app split into modules, not microservices: manageable for one developer.
@@ -68,5 +71,4 @@ Last updated: 2026-11-30. Branch: `claude/project-thread-2ak8ao`.
 Tests (Docker must be running): `JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test`
 
 ## Exact next step
-Stage 7: write up AWS options and their costs. Create nothing paid without Raj's approval. Health details must be hidden
-and HTTPS used first (the page needs it for `crypto.randomUUID`).
+Stage 8: check CI, final review, mark PR #1 ready and merge it with a regular merge once Raj approves.
