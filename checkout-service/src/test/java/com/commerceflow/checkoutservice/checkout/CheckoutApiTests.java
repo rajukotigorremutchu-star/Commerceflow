@@ -64,6 +64,7 @@ class CheckoutApiTests {
 
 	@AfterEach
 	void cleanUp() {
+		jdbc.update("delete from simulated_payments");
 		jdbc.update("delete from order_events");
 		jdbc.update("delete from order_items");
 		jdbc.update("delete from orders");
@@ -173,6 +174,20 @@ class CheckoutApiTests {
 		}
 		// A duplicate that arrives before payment finishes sees the pending order (202).
 		assertThat(runTogether(clicks)).allMatch((s) -> s == 201 || s == 202);
+		assertThat(orderCount()).isEqualTo(1);
+		assertStock(productId, 4, 0);
+	}
+
+	@Test
+	void differentKeysForOneCartCreateOneOrder() throws Exception {
+		putItem(cartId, productId, 1);
+		List<Callable<Integer>> clicks = new ArrayList<>();
+		for (int i = 0; i < 10; i++) {
+			clicks.add(() -> checkout(UUID.randomUUID(), cartId, APPROVE).andReturn().getResponse().getStatus());
+		}
+		List<Integer> results = runTogether(clicks);
+		assertThat(results).filteredOn((s) -> s == 201).hasSize(1);
+		assertThat(results).filteredOn((s) -> s == 409).hasSize(9);
 		assertThat(orderCount()).isEqualTo(1);
 		assertStock(productId, 4, 0);
 	}
