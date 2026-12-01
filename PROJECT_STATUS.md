@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-11-30. Branch: `claude/project-thread-2ak8ao`.
+Last updated: 2026-11-30. PR #1 merges this work into `main`.
 
 ## Completed (verified)
 - Stage 1: reviewed existing files. Stage 2: MVP agreed.
@@ -33,9 +33,11 @@ Last updated: 2026-11-30. Branch: `claude/project-thread-2ak8ao`.
 - CI passed for the interface (run 46575800782).
 - Stage 7: `docs/AWS.md` (options, costs, plan). `docker-compose.prod.yml` run locally: only Caddy published, HTTPS,
   health details hidden, rate limit of 10 requests a second per visitor. Nothing was created on AWS.
+- Stage 8: full review before merging. It found that an order read during settlement could miss its final history
+  entry; fixed by reading the order before its events.
 
 ## Remaining
-- Optional: deploy to AWS (costs money, needs Raj's approval). Stage 8: final review, then merge PR #1.
+- Optional: deploy to AWS (costs money, needs Raj's approval).
 
 ## Decisions
 - One Spring Boot app split into modules, not microservices: manageable for one developer.
@@ -71,4 +73,4 @@ Last updated: 2026-11-30. Branch: `claude/project-thread-2ak8ao`.
 Tests (Docker must be running): `JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test`
 
 ## Exact next step
-Stage 8: check CI, final review, mark PR #1 ready and merge it with a regular merge once Raj approves.
+None required: the planned stages are done. Optional: `docs/AWS.md`, or login.

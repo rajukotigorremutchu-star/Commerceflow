@@ -68,7 +68,7 @@ Checkout body: `{"cartId": "<uuid>", "paymentMethod": "SIMULATED_APPROVE"}`. The
 `SIMULATED_DECLINE`, `SIMULATED_TIMEOUT` (charged, answer lost) and `SIMULATED_TIMEOUT_DECLINE`.
 
 Checkout answers 201 paid, 202 payment pending, 402 declined, 409 not enough stock or cart problem, 422 key reused for a
-different request, 503 a data store is down.
+different request, 503 a data store is down. Through the web port, 429 means too many requests.
 
 ## How checkout works
 
