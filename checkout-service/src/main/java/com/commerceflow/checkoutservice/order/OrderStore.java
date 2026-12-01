@@ -99,7 +99,19 @@ public class OrderStore {
 	}
 
 	public Optional<OrderView> find(UUID id) {
-		List<OrderView.Item> items = jdbc.sql("""
+		// Read the order before its events: a settlement in between can then only make the events newer
+		// than the status, so a settled order never shows without its final event.
+		return jdbc.sql("select status, total_cents, created_at from orders where id = :id")
+			.param("id", id)
+			.query((rs, n) -> new OrderView(id, OrderStatus.valueOf(rs.getString("status")),
+					rs.getLong("total_cents"), rs.getObject("created_at", OffsetDateTime.class).toInstant(),
+					List.of(), List.of()))
+			.optional()
+			.map((o) -> new OrderView(id, o.status(), o.totalCents(), o.createdAt(), findItems(id), findEvents(id)));
+	}
+
+	private List<OrderView.Item> findItems(UUID id) {
+		return jdbc.sql("""
 				select product_id, name, unit_price_cents, quantity from order_items
 				where order_id = :id order by product_id
 				""")
@@ -107,18 +119,14 @@ public class OrderStore {
 			.query((rs, n) -> new OrderView.Item(rs.getLong("product_id"), rs.getString("name"),
 					rs.getLong("unit_price_cents"), rs.getInt("quantity")))
 			.list();
-		List<OrderView.Event> events = jdbc
-			.sql("select status, created_at from order_events where order_id = :id order by id")
+	}
+
+	private List<OrderView.Event> findEvents(UUID id) {
+		return jdbc.sql("select status, created_at from order_events where order_id = :id order by id")
 			.param("id", id)
 			.query((rs, n) -> new OrderView.Event(OrderStatus.valueOf(rs.getString("status")),
 					rs.getObject("created_at", OffsetDateTime.class).toInstant()))
 			.list();
-		return jdbc.sql("select id, status, total_cents, created_at from orders where id = :id")
-			.param("id", id)
-			.query((rs, n) -> new OrderView(id, OrderStatus.valueOf(rs.getString("status")),
-					rs.getLong("total_cents"), rs.getObject("created_at", OffsetDateTime.class).toInstant(), items,
-					events))
-			.optional();
 	}
 
 	private void addEvent(UUID id, OrderStatus status) {
