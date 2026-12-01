@@ -1,6 +1,7 @@
 package com.commerceflow.checkoutservice.cart;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -28,6 +29,22 @@ class CartStore {
 			return redis.call('PEXPIRE', KEYS[1], ARGV[2])
 			""", Long.class);
 
+	/** Takes bought quantities out of the cart, once per order even if called again. */
+	private static final RedisScript<Long> REMOVE_PURCHASED = new DefaultRedisScript<>("""
+			if not redis.call('SET', KEYS[2], '1', 'NX', 'PX', ARGV[1]) then
+			  return 0
+			end
+			for i = 2, #ARGV, 2 do
+			  local left = tonumber(redis.call('HGET', KEYS[1], ARGV[i]) or '0') - tonumber(ARGV[i + 1])
+			  if left > 0 then
+			    redis.call('HSET', KEYS[1], ARGV[i], left)
+			  else
+			    redis.call('HDEL', KEYS[1], ARGV[i])
+			  end
+			end
+			return 1
+			""", Long.class);
+
 	private final StringRedisTemplate redis;
 
 	private final Duration ttl;
@@ -53,8 +70,13 @@ class CartStore {
 		redis.execute(REMOVE, List.of(key(cartId)), Long.toString(productId), ttlMillis());
 	}
 
-	void delete(UUID cartId) {
-		redis.delete(key(cartId));
+	void removePurchased(UUID cartId, UUID orderId, Map<Long, Integer> bought) {
+		List<String> args = new ArrayList<>(List.of(ttlMillis()));
+		bought.forEach((id, quantity) -> {
+			args.add(id.toString());
+			args.add(quantity.toString());
+		});
+		redis.execute(REMOVE_PURCHASED, List.of(key(cartId), "cart-purchased:" + orderId), args.toArray());
 	}
 
 	private String ttlMillis() {

@@ -1,5 +1,6 @@
 package com.commerceflow.checkoutservice.order;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,9 @@ public class OrderStore {
 		this.jdbc = jdbc;
 	}
 
+	public record Pending(UUID orderId, UUID cartId) {
+	}
+
 	/** The request a key was first used for. */
 	public record Existing(UUID orderId, UUID cartId, PaymentMethod method) {
 	}
@@ -32,15 +36,16 @@ public class OrderStore {
 	}
 
 	/**
-	 * A second insert with the same key waits for the first transaction, then inserts nothing.
-	 * @return false if the key is already taken
+	 * A second insert with the same key, or for a cart that already has a pending order, waits for
+	 * the first transaction and then inserts nothing.
+	 * @return false if the key is taken or the cart has a pending order
 	 */
 	public boolean insert(UUID id, UUID key, UUID cartId, PaymentMethod method, long totalCents,
 			List<OrderView.Item> items) {
 		int inserted = jdbc.sql("""
 				insert into orders (id, idempotency_key, cart_id, payment_method, status, total_cents)
 				values (:id, :key, :cartId, :method, 'PENDING_PAYMENT', :total)
-				on conflict (idempotency_key) do nothing
+				on conflict do nothing
 				""")
 			.param("id", id)
 			.param("key", key)
@@ -80,6 +85,17 @@ public class OrderStore {
 			addEvent(id, status);
 		}
 		return changed;
+	}
+
+	public List<Pending> findPendingOlderThan(Duration age) {
+		return jdbc.sql("""
+				select id, cart_id from orders
+				where status = 'PENDING_PAYMENT' and created_at <= now() - make_interval(secs => :seconds)
+				order by created_at
+				""")
+			.param("seconds", (double) age.toSeconds())
+			.query((rs, n) -> new Pending(rs.getObject("id", UUID.class), rs.getObject("cart_id", UUID.class)))
+			.list();
 	}
 
 	public Optional<OrderView> find(UUID id) {

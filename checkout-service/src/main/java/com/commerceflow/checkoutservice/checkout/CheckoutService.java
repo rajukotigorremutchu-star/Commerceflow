@@ -1,8 +1,11 @@
 package com.commerceflow.checkoutservice.checkout;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.commerceflow.checkoutservice.cart.CartService;
 import com.commerceflow.checkoutservice.cart.CartView;
@@ -16,6 +19,7 @@ import com.commerceflow.checkoutservice.payment.PaymentResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -42,13 +46,16 @@ class CheckoutService {
 
 	private final TransactionTemplate tx;
 
+	private final Duration pendingMinAge;
+
 	CheckoutService(CartService carts, OrderStore orders, InventoryStore inventory, PaymentGateway payments,
-			TransactionTemplate tx) {
+			TransactionTemplate tx, @Value("${commerceflow.pending-orders.min-age}") Duration pendingMinAge) {
 		this.carts = carts;
 		this.orders = orders;
 		this.inventory = inventory;
 		this.payments = payments;
 		this.tx = tx;
+		this.pendingMinAge = pendingMinAge;
 	}
 
 	OrderView checkout(UUID key, UUID cartId, PaymentMethod method) {
@@ -70,20 +77,39 @@ class CheckoutService {
 		UUID orderId = UUID.randomUUID();
 		boolean created = Boolean.TRUE.equals(tx.execute((status) -> reserve(orderId, key, cart, method)));
 		if (!created) {
-			return replay(orders.findByKey(key).orElseThrow(), cartId, method);
+			return orders.findByKey(key)
+				.map((e) -> replay(e, cartId, method))
+				.orElseThrow(() -> conflict("A checkout for this cart is already in progress"));
 		}
 
-		PaymentResult result = charge(orderId, cart.totalCents(), method);
+		complete(orderId, cartId, charge(orderId, cart.totalCents(), method));
+		return view(orderId);
+	}
+
+	/** Finishes orders whose payment answer was lost, or whose checkout crashed half way. */
+	void settlePendingOrders() {
+		for (OrderStore.Pending pending : orders.findPendingOlderThan(pendingMinAge)) {
+			try {
+				complete(pending.orderId(), pending.cartId(), payments.resolve(pending.orderId()));
+			}
+			catch (RuntimeException ex) {
+				log.error("Could not settle pending order, will retry: orderId={}", pending.orderId(), ex);
+			}
+		}
+	}
+
+	private void complete(UUID orderId, UUID cartId, PaymentResult result) {
 		if (result == PaymentResult.UNKNOWN) {
 			// Stay pending and keep the stock: releasing it could oversell if the charge went through.
 			log.warn("Payment outcome unknown, order stays pending: orderId={}", orderId);
-			return view(orderId);
+			return;
+		}
+		// The cart is emptied before the order stops being pending. The next checkout of this cart
+		// therefore cannot start until the bought items are gone from it.
+		if (result == PaymentResult.APPROVED && !removeFromCart(orderId, cartId)) {
+			return;
 		}
 		settle(orderId, result == PaymentResult.APPROVED ? OrderStatus.PAID : OrderStatus.PAYMENT_FAILED);
-		if (result == PaymentResult.APPROVED) {
-			clearCart(cartId);
-		}
-		return view(orderId);
 	}
 
 	private boolean reserve(UUID orderId, UUID key, CartView cart, PaymentMethod method) {
@@ -93,6 +119,12 @@ class CheckoutService {
 			.toList();
 		if (!orders.insert(orderId, key, cart.cartId(), method, cart.totalCents(), items)) {
 			return false;
+		}
+		// The cart was read before this order claimed it, so another checkout may have emptied it since.
+		Map<Long, Integer> expected = items.stream()
+			.collect(Collectors.toMap(OrderView.Item::productId, OrderView.Item::quantity));
+		if (!expected.equals(carts.quantities(cart.cartId()))) {
+			throw conflict("The cart changed during checkout, please try again");
 		}
 		// Items are sorted by product id, so concurrent checkouts lock rows in the same order and cannot deadlock.
 		for (OrderView.Item item : items) {
@@ -119,6 +151,7 @@ class CheckoutService {
 			if (!orders.settle(orderId, status)) {
 				return;
 			}
+			log.info("Settling order: orderId={} status={}", orderId, status);
 			for (OrderView.Item item : view(orderId).items()) {
 				if (status == OrderStatus.PAID) {
 					inventory.commit(item.productId(), item.quantity());
@@ -128,16 +161,18 @@ class CheckoutService {
 				}
 			}
 		});
-		log.info("Order settled: orderId={} status={}", orderId, status);
 	}
 
-	private void clearCart(UUID cartId) {
+	private boolean removeFromCart(UUID orderId, UUID cartId) {
 		try {
-			carts.clear(cartId);
+			carts.removePurchased(cartId, orderId, view(orderId).items()
+				.stream()
+				.collect(Collectors.toMap(OrderView.Item::productId, OrderView.Item::quantity)));
+			return true;
 		}
 		catch (DataAccessException ex) {
-			// The order is already paid, so a leftover cart must not fail the request.
-			log.warn("Could not clear cart after payment: cartId={}", cartId, ex);
+			log.warn("Paid, but the cart could not be updated; order stays pending for retry: orderId={}", orderId, ex);
+			return false;
 		}
 	}
 

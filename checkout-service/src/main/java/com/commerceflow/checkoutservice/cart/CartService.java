@@ -39,7 +39,7 @@ public class CartService {
 		return new CartView(cartId, lines, total, unavailable);
 	}
 
-	CartView put(UUID cartId, long productId, int quantity) {
+	public CartView put(UUID cartId, long productId, int quantity) {
 		if (products.findActiveById(productId).isEmpty()) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product " + productId + " not found");
 		}
@@ -52,8 +52,14 @@ public class CartService {
 		return get(cartId);
 	}
 
-	public void clear(UUID cartId) {
-		store.delete(cartId);
+	/** Leaves anything added while the order was being paid for. */
+	public void removePurchased(UUID cartId, UUID orderId, Map<Long, Integer> bought) {
+		store.removePurchased(cartId, orderId, bought);
+	}
+
+	/** Quantities by product id, without prices. */
+	public Map<Long, Integer> quantities(UUID cartId) {
+		return store.find(cartId);
 	}
 
 }
