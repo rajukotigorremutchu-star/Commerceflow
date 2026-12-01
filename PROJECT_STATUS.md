@@ -20,9 +20,11 @@ Last updated: 2026-11-30. Branch: `claude/project-thread-2ak8ao`.
   were run 5 more times with no failures, and fail when the one-pending-order index, the cart re-read or the
   once-per-order cart marker is removed. By hand: payment answers lost, app killed with `kill -9`, and after restart
   the job settled one order as paid and released the other's stock.
+- Stage 5: `docker compose up -d --build --wait` runs the app (non-root, health check), Postgres and Redis.
+  `tools/checkout_checker.py` passed 4 runs against the Compose app and 1 against a fresh database. It failed as it
+  should against three deliberately broken builds: no stock check, ignored idempotency key, stock not released.
 
 ## Remaining
-- Stage 5: more tests, the app itself in Docker Compose, Python concurrency checker.
 - React + TypeScript interface (Node is not installed yet).
 - Stage 6: GitHub Actions, logging, README. Stage 7: AWS approach with costs. Stage 8: final push.
 
@@ -44,14 +46,19 @@ Last updated: 2026-11-30. Branch: `claude/project-thread-2ak8ao`.
   after claiming it. That order of steps is what stops the same cart being bought twice.
 - If Redis is down right after payment, the order stays pending and the job finishes it later.
 - The job asks the payment side for the final answer. A charge that never arrived is cancelled so it cannot succeed late.
+- Python's role: an outside attacker. It uses only the public API, so it can catch what in-process tests cannot.
 
 ## Run it
 1. Start Docker Desktop. If there is no `.env` yet: `cp .env.example .env` and set a password.
-2. `docker compose up -d --wait`
-3. `cd checkout-service && JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw spring-boot:run`
-4. `curl localhost:8080/api/products`
+2. Everything in Docker: `docker compose up -d --build --wait`
+   Or, while changing code, stop the container and run the app with Maven (both use port 8080):
+   `docker compose stop app && docker compose up -d --wait postgres redis`, then
+   `cd checkout-service && JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw spring-boot:run`
+3. `curl localhost:8080/api/products`
+4. Concurrency check: `python3 tools/checkout_checker.py`. It buys all stock of LE-001; to restock:
+   `docker compose exec postgres psql -U commerceflow -d commerceflow -c "update inventory set available = 5 where product_id = (select id from products where sku = 'LE-001')"`
 
 Tests (Docker must be running): `JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw test`
 
 ## Exact next step
-Stage 5: a Dockerfile and Compose service for the app, then the Python concurrency checker.
+The React + TypeScript interface (needs Node installed), or stage 6 (GitHub Actions, logging, README) first.
